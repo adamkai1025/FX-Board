@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Travel FX calculator</title>
+<meta name="claude:search" content="A four-currency travel calculator styled like a dot-matrix currency exchange board. Type an amount or a quick sum in one currency and see it in three others at once, tap a row to switch which currency you type in, and change, edit or refresh the exchange rates. Glowing white and green dot digits on a dark board with red operator keys, like an airport money-exchange display or a retro LED calculator.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FX Board">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0b0c;--panel:#111214;--line:#383a3f;--white:#f6f2e8;--green:#5dff72;--amber:#ffb12b;--red:#d9262c;--muted:#8d9096;--key:#1c1d20;--keyhi:#26282c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg) radial-gradient(circle,#1b1d20 1px,transparent 1.5px) 0 0/6px 6px;color:var(--white);font:15px/1.3 "DotGothic16",ui-monospace,Menlo,Consolas,monospace;overflow-x:clip;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+main{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;gap:clamp(6px,1.2vh,10px);padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+h1{margin:0;font-size:14px;font-weight:400;color:var(--green);white-space:nowrap}
+#rbtn{display:flex;align-items:center;gap:7px;min-height:32px;padding:0 10px;border:2px dotted var(--line);border-radius:999px;white-space:nowrap}
+#led{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 6px var(--amber)}
+#led.live{background:var(--green);box-shadow:0 0 6px var(--green)}
+.panel{border:2px dotted var(--line);border-radius:14px;background:rgba(17,18,20,.88)}
+#disp{padding:10px 14px 12px}
+#top{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--muted)}
+#top b{color:var(--white);font-weight:400}
+#expr{color:var(--amber);font-size:14px;height:19px;margin-top:4px;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl}
+#expr span{direction:ltr;unicode-bidi:isolate}
+#big{display:block;width:100%;height:clamp(40px,8.2vh,70px);margin-top:4px;color:var(--white)}
+svg.d{overflow:visible}
+svg.d .off{fill:rgba(255,255,255,.055)}
+svg.d .on{fill:currentColor}
+#chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#chips button{min-height:30px;padding:0 10px;border:2px dotted var(--line);border-radius:8px;color:#c9ccd1;font-size:13px}
+#rows{padding:2px 10px}
+.row{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:4px;-webkit-touch-callout:none;border-bottom:2px dotted #26282c;min-height:clamp(52px,7.4vh,64px)}
+.row:last-child{border-bottom:0}
+.cell{display:grid;grid-template-columns:minmax(84px,auto) minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;row-gap:4px;padding:7px 4px 6px}
+.strip{grid-area:1/1/2/3;display:block;width:100%;height:clamp(19px,2.9vh,25px);pointer-events:none;position:relative;z-index:1}
+svg.strip path.l{fill:var(--white)}
+svg.strip path.r{fill:var(--green)}
+.ln,.rn{grid-row:2;font-size:12px;white-space:nowrap;pointer-events:none;position:relative;z-index:1}
+.ln{grid-column:1;color:var(--muted)}
+.rn{grid-column:2;color:#57c766;text-align:right;overflow:hidden;text-overflow:ellipsis}
+.cell>button{grid-row:1/3;margin:-7px -4px -6px;min-height:44px;border-radius:8px}
+.cell>.code{grid-column:1}
+.cell>.amt{grid-column:2}
+.row.on{background:linear-gradient(90deg,rgba(255,177,43,.13),rgba(255,177,43,0));border-radius:8px;border-bottom-color:transparent}
+.row.on .strip .l,.row.on .strip .r{fill:var(--amber)}
+.row.on .rn{color:var(--amber)}
+.grip{display:grid;place-items:center;align-self:stretch;width:22px;margin-left:-4px;color:#5c5f65;touch-action:none;cursor:grab}
+.grip svg{width:7px;height:13px}
+.row.on .grip{color:var(--amber)}
+#rows.dragging .row{transition:transform .16s ease}
+#rows.dragging .row.lift{transition:none;position:relative;z-index:3;background:#1b1d21;border-radius:10px;border-bottom-color:transparent;box-shadow:0 10px 24px rgba(0,0,0,.7),inset 0 0 0 2px rgba(255,177,43,.7)}
+#rows.dragging .row.lift .grip{color:var(--amber);cursor:grabbing}
+#rows.dragging{cursor:grabbing}
+@media (prefers-reduced-motion:reduce){#rows.dragging .row{transition:none}}
+#hint{font-size:12px;color:var(--muted);text-align:center;margin:-2px 0 0}
+#pad{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(44px,1fr);gap:clamp(6px,1vh,9px);max-height:360px;min-height:250px}
+#pad button{border-radius:999px;background:var(--key);box-shadow:inset 0 0 0 1.5px #2b2d31;display:grid;place-items:center;color:var(--white);overflow:hidden;position:relative}
+#pad button:active{background:var(--keyhi)}
+#pad button svg{display:block;overflow:visible;pointer-events:none}
+#pad .offd{fill:none;stroke:rgba(255,255,255,.065);stroke-width:.76;stroke-linecap:round}
+#pad .op path.on{fill:#ff3b41}
+#pad .op.sel{background:#221315;box-shadow:inset 0 0 0 2px var(--red)}
+#pad .op.sel .offd{stroke:rgba(255,59,65,.24)}
+#pad .ac{color:var(--amber)}
+footer{font-size:12px;color:var(--muted);text-align:center}
+footer a,dialog a{color:#9fdcaa}
+dialog{background:#141518;color:var(--white);border:2px dotted var(--line);border-radius:16px;padding:16px;width:min(480px,calc(100vw - 24px));max-height:calc(100% - 40px);overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog h2{margin:0 0 6px;font-size:18px;font-weight:400;color:var(--green)}
+dialog p{margin:6px 0;font-size:14px;color:#c3c6cb}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px}
+.grid button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px;min-height:64px;border:2px dotted var(--line);border-radius:10px;text-align:left}
+.grid button svg{height:16px;width:auto}
+.grid button small{font-size:12px;color:var(--muted)}
+.grid button.used{border-color:var(--amber)}
+.rate{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:15px}
+.rate label{flex:none;width:9.5em;color:#c3c6cb}
+.rate input{flex:1;font:16px ui-monospace,Menlo,monospace;background:#0b0c0d;color:var(--green);border:2px dotted var(--line);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts button{min-height:44px;padding:0 16px;border-radius:999px;background:var(--key);box-shadow:inset 0 0 0 1.5px #2b2d31}
+.acts button.pri{background:var(--red);box-shadow:none}
+#msg{min-height:1.3em;color:var(--amber)}
+@media (prefers-reduced-motion:no-preference){#pad button{transition:background .08s}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>FX BOARD</h1>
+    <button id="rbtn" type="button" aria-label="Exchange rates"><span id="led"></span><span id="rdate">Rates</span></button>
+  </header>
+
+  <section id="disp" class="panel" aria-live="polite">
+    <div id="top"><span>TYPING IN <b id="acode">USD</b></span><span id="aname"></span></div>
+    <div id="expr"><span></span></div>
+    <svg id="big" class="d" aria-hidden="true"></svg>
+    <div id="chips"></div>
+  </section>
+
+  <section id="rows" class="panel"></section>
+  <p id="hint">Tap a row to type in that currency. Tap its code to change it. Hold a row and drag to reorder.</p>
+
+  <section id="pad"></section>
+
+  <footer>Rates from <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>, saved on this device.</footer>
+</main>
+
+<dialog id="pick">
+  <h2>Choose a currency</h2>
+  <p>Amber ones are already on the board. Picking one swaps the two rows.</p>
+  <div class="grid" id="plist"></div>
+  <div class="acts"><button type="button" id="pclose">Close</button></div>
+</dialog>
+
+<dialog id="rates">
+  <h2>Exchange rates</h2>
+  <p id="rinfo"></p>
+  <p id="msg"></p>
+  <div id="rlist"></div>
+  <div class="acts">
+    <button type="button" class="pri" id="refresh">Refresh rates</button>
+    <button type="button" id="save">Save my rates</button>
+    <button type="button" id="restore">Restore built-in</button>
+    <button type="button" id="rclose">Close</button>
+  </div>
+  <p>Rates are mid-market rates from <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>, updated once a day. A money changer or card will charge a little more.</p>
+</dialog>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><pattern id="dotbg" width="1" height="1" patternUnits="userSpaceOnUse"><circle cx=".5" cy=".5" r=".36" class="off"/></pattern><filter id="glow" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur in="SourceGraphic" stdDeviation=".22" result="b"/><feComponentTransfer in="b" result="h"><feFuncA type="linear" slope=".55"/></feComponentTransfer><feMerge><feMergeNode in="h"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs></svg>
+
+<script>
+{
+const F = {
+'0':[" ### ","#   #","#  ##","# # #","##  #","#   #"," ### "],
+'1':["  #  "," ##  ","  #  ","  #  ","  #  ","  #  "," ### "],
+'2':[" ### ","#   #","    #","   # ","  #  "," #   ","#####"],
+'3':["#####","   # ","  #  ","   # ","    #","#   #"," ### "],
+'4':["   # ","  ## "," # # ","#  # ","#####","   # ","   # "],
+'5':["#####","#    ","#### ","    #","    #","#   #"," ### "],
+'6':["  ## "," #   ","#    ","#### ","#   #","#   #"," ### "],
+'7':["#####","    #","   # ","  #  "," #   "," #   "," #   "],
+'8':[" ### ","#   #","#   #"," ### ","#   #","#   #"," ### "],
+'9':[" ### ","#   #","#   #"," ####","    #","   # "," ##  "],
+'A':[" ### ","#   #","#   #","#####","#   #","#   #","#   #"],
+'B':["#### ","#   #","#   #","#### ","#   #","#   #","#### "],
+'C':[" ### ","#   #","#    ","#    ","#    ","#   #"," ### "],
+'D':["#### ","#   #","#   #","#   #","#   #","#   #","#### "],
+'E':["#####","#    ","#    ","#### ","#    ","#    ","#####"],
+'F':["#####","#    ","#    ","#### ","#    ","#    ","#    "],
+'G':[" ### ","#   #","#    ","# ###","#   #","#   #"," ####"],
+'H':["#   #","#   #","#   #","#####","#   #","#   #","#   #"],
+'I':[" ### ","  #  ","  #  ","  #  ","  #  ","  #  "," ### "],
+'J':["  ###","   # ","   # ","   # ","   # ","#  # "," ##  "],
+'K':["#   #","#  # ","# #  ","##   ","# #  ","#  # ","#   #"],
+'L':["#    ","#    ","#    ","#    ","#    ","#    ","#####"],
+'M':["#   #","## ##","# # #","# # #","#   #","#   #","#   #"],
+'N':["#   #","#   #","##  #","# # #","#  ##","#   #","#   #"],
+'O':[" ### ","#   #","#   #","#   #","#   #","#   #"," ### "],
+'P':["#### ","#   #","#   #","#### ","#    ","#    ","#    "],
+'Q':[" ### ","#   #","#   #","#   #","# # #","#  # "," ## #"],
+'R':["#### ","#   #","#   #","#### ","# #  ","#  # ","#   #"],
+'S':[" ####","#    ","#    "," ### ","    #","    #","#### "],
+'T':["#####","  #  ","  #  ","  #  ","  #  ","  #  ","  #  "],
+'U':["#   #","#   #","#   #","#   #","#   #","#   #"," ### "],
+'V':["#   #","#   #","#   #","#   #","#   #"," # # ","  #  "],
+'W':["#   #","#   #","#   #","# # #","# # #","# # #"," # # "],
+'X':["#   #","#   #"," # # ","  #  "," # # ","#   #","#   #"],
+'Y':["#   #","#   #"," # # ","  #  ","  #  ","  #  ","  #  "],
+'Z':["#####","    #","   # ","  #  "," #   ","#    ","#####"],
+'.':["  ","  ","  ","  ","  ","##","##"],
+',':["  ","  ","  ","  ","  "," #","# "],
+'-':["     ","     ","     ","#####","     ","     ","     "],
+'−':["     ","     ","     ","#####","     ","     ","     "],
+'+':["     ","  #  ","  #  ","#####","  #  ","  #  ","     "],
+'×':["     ","#   #"," # # ","  #  "," # # ","#   #","     "],
+'÷':["     ","  #  ","     ","#####","     ","  #  ","     "],
+'=':["     ","     ","#####","     ","#####","     ","     "],
+'%':["##   ","##  #","   # ","  #  "," #   ","#  ##","   ##"],
+'<':["     ","  #  "," #   ","#####"," #   ","  #  ","     "],
+' ':["   ","   ","   ","   ","   ","   ","   "]
+};
+function dots(text, align){
+  let x=0, d='';
+  for(const ch of String(text)){
+    const g=F[ch]||F[' '];
+    for(let r=0;r<7;r++) for(let c=0;c<g[r].length;c++) if(g[r][c]==='#') d+=`M${x+c+.12} ${r+.5}a.38 .38 0 1 0 .76 0a.38 .38 0 1 0-.76 0`;
+    x+=g[0].length+1;
+  }
+  const w=Math.max(x-1,1);
+  return {w, inner:`<rect width="${w}" height="7" fill="url(#dotbg)"/><path class="on" filter="url(#glow)" d="${d}"/>`, align};
+}
+function tw(text){let x=0;for(const ch of String(text)) x+=(F[ch]||F[' '])[0].length+1;return Math.max(x-1,0);}
+function dpath(text,x0,y0){
+  let x=x0,d='';y0=y0||0;
+  for(const ch of String(text)){
+    const g=F[ch]||F[' '];
+    for(let r=0;r<7;r++) for(let c=0;c<g[r].length;c++) if(g[r][c]==='#') d+=`M${x+c+.12} ${y0+r+.5}a.38 .38 0 1 0 .76 0a.38 .38 0 1 0-.76 0`;
+    x+=g[0].length+1;
+  }
+  return d;
+}
+// A full-width board: unlit dots fill the whole box, left text starts at the left edge,
+// right text ends at the right edge. Columns are counted from the box's real size so the
+// dots stay round and evenly spaced.
+function cols(svg){const b=svg.getBoundingClientRect();return b.height>0?Math.floor(b.width*7/b.height+1e-6):0;}
+function board(svg,left,right,lcls,rcls){
+  const lw=left?tw(left):0, rw=tw(right);
+  const n=Math.max(cols(svg),lw+rw+(left?2:0),1);
+  svg.setAttribute('viewBox',`0 0 ${n} 7`);
+  svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+  svg.innerHTML=`<rect width="${n}" height="7" fill="url(#dotbg)"/>`+(left?`<path class="on ${lcls||''}" filter="url(#glow)" d="${dpath(left,0)}"/>`:'')+`<path class="on ${rcls||''}" filter="url(#glow)" d="${dpath(right,n-rw)}"/>`;
+}
+// A key: unlit dots fill the whole pill-shaped key (whole dots only, none cut by the rounded ends),
+// with the symbol lit in the middle. Dot size matches the old key symbols.
+function keyPitch(){return Math.min(20,Math.max(15,innerHeight*0.023))/7*1.5;}
+// Bounding box of the lit dots, so a symbol is centred by what you see, not by its 7-row cell
+function litBox(text){
+  let x=0,x1=1e9,x2=-1,y1=1e9,y2=-1;
+  for(const ch of String(text)){
+    const g=F[ch]||F[' '];
+    for(let r=0;r<7;r++) for(let c=0;c<g[r].length;c++) if(g[r][c]==='#'){x1=Math.min(x1,x+c);x2=Math.max(x2,x+c);y1=Math.min(y1,r);y2=Math.max(y2,r);}
+    x+=g[0].length+1;
+  }
+  return x2<0?{x1:0,x2:0,y1:0,y2:0}:{x1,x2,y1,y2};
+}
+function keyBoard(btn,text){
+  const svg=btn.querySelector('svg'), b=btn.getBoundingClientRect();
+  const k=litBox(text), bw=k.x2-k.x1+1, bh=k.y2-k.y1+1;
+  let p=keyPitch();
+  if(b.width>0&&b.height>0) p=Math.min(p,b.height/(bh+4),b.width/(bw+6));
+  let W=b.width/p, H=b.height/p;
+  if(!(W>0&&H>0)){W=bw+6;H=bh+4;}
+  let cols=Math.max(Math.floor(W),bw), rows=Math.max(Math.floor(H),bh);
+  // same odd/even as the symbol, so it sits exactly in the middle
+  if((cols-bw)%2) cols--;
+  if((rows-bh)%2) rows--;
+  const ox=(W-cols)/2, oy=(H-rows)/2, R=H/2;
+  let off='';
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+    const cx=ox+x+.5, cy=oy+y+.5, nx=Math.min(Math.max(cx,R),W-R);
+    if(Math.hypot(cx-nx,cy-R)<=R-.55) off+=`M${x+.5} ${y+.5}h0`;
+  }
+  const x0=(cols-bw)/2-k.x1, y0=(rows-bh)/2-k.y1;
+  svg.setAttribute('viewBox',`0 0 ${cols} ${rows}`);
+  svg.style.width=cols*p+'px'; svg.style.height=rows*p+'px';
+  svg.innerHTML=`<path class="offd" d="${off}"/><path class="on" filter="url(#glow)" d="${dpath(text,x0,y0)}"/>`;
+}
+function drawPad(){for(const b of document.querySelectorAll('#pad button')) keyBoard(b,b.dataset.t);}
+function paint(svg, text, align){
+  const r=dots(text);
+  svg.setAttribute('viewBox',`0 0 ${r.w} 7`);
+  svg.setAttribute('preserveAspectRatio',(align||'xMaxYMid')+' meet');
+  svg.innerHTML=r.inner;
+}
+function svgStr(text, cls){
+  const r=dots(text);
+  return `<svg class="d ${cls||''}" viewBox="0 0 ${r.w} 7" aria-hidden="true">${r.inner}</svg>`;
+}
+
+// name, Traditional Chinese name, decimals
+const CUR={
+USD:["US dollar","美元",2],HKD:["Hong Kong dollar","港幣",2],TWD:["New Taiwan dollar","新台幣",2],JPY:["Japanese yen","日圓",0],
+EUR:["Euro","歐元",2],GBP:["British pound","英鎊",2],KRW:["Korean won","韓元",0],CNY:["Chinese yuan","人民幣",2],
+MOP:["Macau pataca","澳門幣",2],THB:["Thai baht","泰銖",2],SGD:["Singapore dollar","新加坡元",2],MYR:["Malaysian ringgit","馬來西亞令吉",2],
+VND:["Vietnamese dong","越南盾",0],PHP:["Philippine peso","菲律賓披索",2],IDR:["Indonesian rupiah","印尼盾",0],AUD:["Australian dollar","澳元",2],
+NZD:["New Zealand dollar","紐西蘭元",2],CAD:["Canadian dollar","加元",2],CHF:["Swiss franc","瑞士法郎",2]
+};
+// Built-in rates: 1 USD = x, from ExchangeRate-API open access, last updated 11 Dec 2026 00:02 UTC
+const BUILT={date:"2026-12-11",src:"built",rates:{USD:1,HKD:7.832036,TWD:33.074063,JPY:161.429167,EUR:0.925379,GBP:0.770878,KRW:1325.549175,CNY:6.688236,THB:33.947241,SGD:1.294547,AUD:1.531354,CAD:1.436699,MOP:8.067668,CHF:0.862824,VND:26044.032629,PHP:64.152425,MYR:4.146529,IDR:18399.400914,NZD:1.861572}};
+
+const KEY='fxboard.v1';
+let S={codes:["USD","HKD","TWD","JPY"],active:3,tokens:[1000],entry:'',done:true,err:false,expr:'',rates:{...BUILT.rates},rdate:BUILT.date,rsrc:'built',tried:0,hinted:false};
+try{const s=JSON.parse(localStorage.getItem(KEY)||'null'); if(s&&Array.isArray(s.codes)&&s.codes.length===4&&s.codes.every(c=>CUR[c])) S={...S,...s,rates:{...BUILT.rates,...(s.rates||{})}};}catch(e){}
+if(!Array.isArray(S.tokens)||S.tokens.some(t=>t===null)) S.tokens=[];
+if(typeof S.entry!=='string') S.entry='';
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const $=id=>document.getElementById(id);
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const nice=ds=>{const [y,m,d]=ds.split('-').map(Number);return `${d} ${MON[m-1]} ${y}`};
+const today=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
+const dec=c=>CUR[c][2];
+const fmt=(v,d)=>Number.isFinite(v)&&Math.abs(v)<1e15?v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}):'ERROR';
+const plain=v=>{let s=String(+(+v).toPrecision(12)); if(/e/i.test(s)) s=(+v).toFixed(10).replace(/\.?0+$/,''); return s;};
+function fmtEntry(s){const neg=s.startsWith('-');const [i,f]=s.replace('-','').split('.');const n=(neg?'-':'')+Number(i||'0').toLocaleString('en-US');return f===undefined?n:n+'.'+f;}
+const short=n=>{const a=Math.abs(n);return a>=1e15?'ERROR':(+n.toPrecision(12)).toLocaleString('en-US',{maximumFractionDigits:6})};
+const rate=(from,to)=>S.rates[to]/S.rates[from];
+function fmtRate(x){return x>=100?x.toFixed(2):x>=10?x.toFixed(3):x.toFixed(4)}
+
+function evalT(t){
+  if(!t.length) return 0;
+  const a=[t[0]];
+  for(let i=1;i<t.length;i+=2){const op=t[i],n=t[i+1];if(op==='×')a[a.length-1]*=n;else if(op==='÷')a[a.length-1]/=n;else a.push(op,n);}
+  let r=a[0];for(let i=1;i<a.length;i+=2) r=a[i]==='+'?r+a[i+1]:r-a[i+1];
+  return r;
+}
+function value(){const t=[...S.tokens];if(S.entry!==''&&S.entry!=='-') t.push(parseFloat(S.entry));if(typeof t[t.length-1]==='string') t.pop();return evalT(t);}
+const lastOp=()=>{const l=S.tokens[S.tokens.length-1];return S.entry===''&&typeof l==='string'?l:null};
+function exprText(){return S.tokens.map(t=>typeof t==='string'?` ${t} `:short(t)).join('')+(S.entry?fmtEntry(S.entry):'');}
+
+function press(k){
+  S.err=false;
+  if(/^[0-9]$/.test(k)||k==='00'){
+    if(S.done){S.tokens=[];S.entry='';S.done=false;S.expr='';}
+    if(S.entry.replace(/\D/g,'').length>=12) return;
+    if(S.entry==='0'||S.entry==='') S.entry=(k==='00'?'0':k);
+    else S.entry+=k;
+  } else if(k==='.'){
+    if(S.done){S.tokens=[];S.entry='';S.done=false;S.expr='';}
+    if(!S.entry.includes('.')) S.entry=(S.entry||'0')+'.';
+  } else if('+−×÷'.includes(k)){
+    if(S.entry!==''){S.tokens.push(parseFloat(S.entry));S.entry='';}
+    else if(!S.tokens.length) S.tokens.push(0);
+    else if(typeof S.tokens[S.tokens.length-1]==='string'){S.tokens[S.tokens.length-1]=k;render();return;}
+    S.tokens.push(k);S.done=false;S.expr='';
+  } else if(k==='='){
+    const ex=exprText().replace(/ [+−×÷] $/,'');
+    const v=value();
+    S.expr=S.tokens.length>1||(S.tokens.length&&S.entry)?ex+' =':'';
+    if(!Number.isFinite(v)){S.tokens=[];S.entry='';S.done=true;S.err=true;render();return;}
+    S.tokens=[v];S.entry='';S.done=true;
+  } else if(k==='AC'){
+    S.tokens=[];S.entry='';S.done=false;S.expr='';
+  } else if(k==='<'){
+    if(S.done){S.entry=S.tokens.length?plain(S.tokens[0]):'';S.tokens=[];S.done=false;S.expr='';}
+    if(S.entry){S.entry=S.entry.slice(0,-1);if(S.entry==='-')S.entry='';}
+    else if(S.tokens.length){const l=S.tokens.pop();if(typeof l==='string'){const n=S.tokens.pop();S.entry=n===undefined?'':plain(n);}}
+  } else if(k==='%'){
+    if(S.entry!==''){
+      const x=parseFloat(S.entry),L=S.tokens.length;
+      const v=(L>=2&&(S.tokens[L-1]==='+'||S.tokens[L-1]==='−'))?evalT(S.tokens.slice(0,-1))*x/100:x/100;
+      S.entry=plain(v);
+    } else if(S.done&&S.tokens.length){S.tokens=[S.tokens[0]/100];S.expr='';}
+  }
+  render();
+}
+
+function setActive(i){
+  if(i===S.active) return;
+  const from=S.codes[S.active],to=S.codes[i];
+  const v=value();
+  const nv=+(v*rate(from,to)).toFixed(dec(to));
+  S.expr=v?`${short(+v.toFixed(dec(from)))} ${from} →`:'';
+  S.tokens=v?[nv]:[];S.entry='';S.done=true;S.err=false;S.active=i;S.hinted=true;
+  render();
+}
+function setCode(i,code){
+  const j=S.codes.indexOf(code);
+  if(j===i) return;
+  const v=value(), act=S.codes[S.active];
+  if(j>=0){S.codes[j]=S.codes[i];}
+  S.codes[i]=code;
+  const nact=S.codes[S.active];
+  if(nact!==act){const nv=+(v*rate(act,nact)).toFixed(dec(nact));S.tokens=v?[nv]:[];S.entry='';S.done=true;S.expr=v?`${short(+v.toFixed(dec(act)))} ${act} →`:'';}
+  render();
+}
+
+function niceNum(x){const p=10**Math.floor(Math.log10(x));const m=x/p;return (m<1.5?1:m<3.5?2:m<7.5?5:10)*p;}
+
+const KEYS=[['AC','AC','ac'],['<','<',''],['%','%',''],['÷','÷','op'],['7','7',''],['8','8',''],['9','9',''],['×','×','op'],['4','4',''],['5','5',''],['6','6',''],['−','−','op'],['1','1',''],['2','2',''],['3','3',''],['+','+','op'],['00','00',''],['0','0',''],['.','.',''],['=','=','op']];
+const LABEL={'<':'Delete','AC':'All clear','%':'Percent','÷':'Divide','×':'Multiply','−':'Minus','+':'Plus','=':'Equals','.':'Decimal point','00':'Double zero'};
+$('pad').innerHTML=KEYS.map(([k,t,c])=>`<button type="button" class="${c}" data-k="${k}" data-t="${t}" aria-label="${LABEL[k]||k}"><svg class="d" aria-hidden="true"></svg></button>`).join('');
+drawPad();
+$('pad').addEventListener('click',e=>{const b=e.target.closest('button');if(b) press(b.dataset.k);});
+
+function render(){
+  const ac=S.codes[S.active], v=value();
+  $('acode').textContent=ac;
+  $('aname').textContent=`${CUR[ac][0]} ${CUR[ac][1]}`;
+  $('expr').firstElementChild.textContent=S.done?S.expr:(S.tokens.length?exprText():'');
+  let big;
+  if(S.err) big='ERROR';
+  else if(S.entry!=='') big=fmtEntry(S.entry);
+  else if(S.done&&S.tokens.length) big=fmt(v,dec(ac));
+  else if(S.tokens.length) big=fmt(v,dec(ac));
+  else big='0';
+  board($('big'),'',big);
+  const lo=lastOp();
+  for(const b of $('pad').querySelectorAll('.op')) b.classList.toggle('sel',b.dataset.k===lo);
+
+  if(!(pend&&pend.on)) $('rows').innerHTML=S.codes.map((c,i)=>{
+    const on=i===S.active, val=on?v:v*rate(ac,c);
+    let note;
+    if(on) note='◀ typing here';
+    else{let r=rate(ac,c),m=1;while(r*m<0.1&&m<1e5)m*=10;note=`${m.toLocaleString('en-US')} ${ac} = ${fmtRate(r*m)} ${c}`;}
+    return `<div class="row${on?' on':''}" data-i="${i}">
+      <button type="button" class="grip" data-grip="${i}" aria-label="Move ${c}. Use the up and down arrow keys."><svg viewBox="0 0 7 13" aria-hidden="true"><g fill="currentColor"><circle cx="1.5" cy="1.5" r="1.2"/><circle cx="5.5" cy="1.5" r="1.2"/><circle cx="1.5" cy="6.5" r="1.2"/><circle cx="5.5" cy="6.5" r="1.2"/><circle cx="1.5" cy="11.5" r="1.2"/><circle cx="5.5" cy="11.5" r="1.2"/></g></svg></button>
+      <div class="cell">
+        <button type="button" class="code" data-pick="${i}" aria-label="Change ${c}"></button>
+        <button type="button" class="amt" data-act="${i}" aria-label="Type in ${c}: ${fmt(val,dec(c))}"></button>
+        <svg class="d strip" aria-hidden="true" data-l="${c}" data-r="${fmt(val,dec(c))}"></svg>
+        <small class="ln">${CUR[c][1]} ${CUR[c][0]}</small>
+        <small class="rn">${note}</small>
+      </div>
+    </div>`;
+  }).join('');
+  if(!(pend&&pend.on)) for(const sv of $('rows').querySelectorAll('.strip')) board(sv,sv.dataset.l,sv.dataset.r,'l','r');
+
+  const usd=S.rates[ac];
+  const ch=[10,50,100,500].map(u=>{const x=u*usd;return dec(ac)===0?niceNum(x):niceNum(x)});
+  $('chips').innerHTML=[...new Set(ch)].map(n=>`<button type="button" data-chip="${n}">${n.toLocaleString('en-US')}</button>`).join('');
+
+  $('rdate').textContent=`Rates ${nice(S.rdate)}`;
+  $('led').className=S.rsrc==='live'?'live':'';
+  $('hint').hidden=!!S.hinted;
+  save();
+}
+
+$('rows').addEventListener('click',e=>{
+  const p=e.target.closest('[data-pick]');if(p){openPick(+p.dataset.pick);return;}
+  const a=e.target.closest('[data-act]');if(a) setActive(+a.dataset.act);
+});
+// ---- Reorder rows: hold a row (or press its grip) and drag ----
+function moveRow(from,to){
+  if(from===to||to<0||to>3) return;
+  const act=S.codes[S.active];
+  const [c]=S.codes.splice(from,1); S.codes.splice(to,0,c);
+  S.active=S.codes.indexOf(act);
+  render();
+}
+let pend=null, swallow=false;
+const rowsEl=$('rows');
+function startDrag(st){
+  if(st.on) return;
+  st.on=true; swallow=true;
+  st.els=[...rowsEl.children];
+  st.rects=st.els.map(r=>r.getBoundingClientRect());
+  st.to=st.i; st.dy=0;
+  rowsEl.classList.add('dragging');
+  st.row.classList.add('lift');
+  st.row.style.transform='scale(1.02)';
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+}
+function moveDrag(st,dy){
+  const R=st.rects,i=st.i,n=R.length;
+  dy=Math.max(R[0].top-R[i].top,Math.min(R[n-1].bottom-R[i].bottom,dy));
+  st.dy=dy;
+  st.row.style.transform=`translateY(${dy}px) scale(1.02)`;
+  // a row is passed once the lifted row covers half of it
+  const top=R[i].top+dy, bot=R[i].bottom+dy;
+  let to=i;
+  for(let j=0;j<n;j++){const c=(R[j].top+R[j].bottom)/2; if(j>i&&bot>c) to++; else if(j<i&&top<c) to--;}
+  st.to=to;
+  const h=R[i].height;
+  st.els.forEach((el,j)=>{
+    if(j===i) return;
+    let s=0;
+    if(i<to&&j>i&&j<=to) s=-h;
+    else if(to<i&&j>=to&&j<i) s=h;
+    el.style.transform=s?`translateY(${s}px)`:'';
+  });
+}
+function endDrag(st){
+  const R=st.rects,i=st.i,to=st.to;
+  const fromTop=R[i].top+st.dy;
+  rowsEl.classList.remove('dragging');
+  for(const el of st.els){el.style.transform='';el.classList.remove('lift');}
+  if(to!==i){
+    moveRow(i,to);
+    const el=rowsEl.children[to];
+    if(el&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const d=fromTop-el.getBoundingClientRect().top;
+      if(Math.abs(d)>1&&el.animate) el.animate([{transform:`translateY(${d}px)`},{transform:'none'}],{duration:140,easing:'ease-out'});
+    }
+  }
+}
+rowsEl.addEventListener('pointerdown',e=>{
+  if(e.button>0||pend) return;
+  swallow=false;
+  const row=e.target.closest('.row'); if(!row) return;
+  const st={row,i:+row.dataset.i,id:e.pointerId,x0:e.clientX,y0:e.clientY,on:false,timer:0};
+  pend=st;
+  if(e.target.closest('.grip')){e.preventDefault();startDrag(st);}
+  else st.timer=setTimeout(()=>startDrag(st),350);
+});
+addEventListener('pointermove',e=>{
+  const st=pend; if(!st||e.pointerId!==st.id) return;
+  const dx=e.clientX-st.x0, dy=e.clientY-st.y0;
+  if(!st.on){if(Math.hypot(dx,dy)>10){clearTimeout(st.timer);pend=null;}return;}
+  e.preventDefault(); moveDrag(st,dy);
+},{passive:false});
+function finish(e){
+  const st=pend; if(!st||e.pointerId!==st.id) return;
+  clearTimeout(st.timer); pend=null;
+  if(st.on) endDrag(st);
+}
+addEventListener('pointerup',finish);
+addEventListener('pointercancel',finish);
+// Stop the page from scrolling while a row is lifted (iPhone needs this on touchmove)
+document.addEventListener('touchmove',e=>{if(pend&&pend.on) e.preventDefault();},{passive:false});
+rowsEl.addEventListener('click',e=>{if(swallow){swallow=false;e.stopPropagation();e.preventDefault();}},true);
+rowsEl.addEventListener('contextmenu',e=>{if(e.target.closest('.row')) e.preventDefault();});
+rowsEl.addEventListener('keydown',e=>{
+  const g=e.target.closest('[data-grip]'); if(!g) return;
+  const i=+g.dataset.grip, to=e.key==='ArrowUp'?i-1:e.key==='ArrowDown'?i+1:null;
+  if(to===null) return;
+  e.preventDefault(); e.stopPropagation();
+  if(to<0||to>3) return;
+  moveRow(i,to);
+  const ng=rowsEl.querySelector(`[data-grip="${to}"]`); if(ng) ng.focus();
+});
+
+$('chips').addEventListener('click',e=>{
+  const b=e.target.closest('[data-chip]');if(!b) return;
+  if(S.done){S.tokens=[];S.done=false;S.expr='';}
+  S.entry=b.dataset.chip;render();
+});
+
+let pickRow=0;
+function openPick(i){
+  pickRow=i;
+  $('plist').innerHTML=Object.keys(CUR).map(c=>`<button type="button" data-c="${c}" class="${S.codes.includes(c)?'used':''}">${svgStr(c)}<small>${CUR[c][1]} ${CUR[c][0]}</small></button>`).join('');
+  $('pick').showModal();
+}
+$('plist').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b) return;setCode(pickRow,b.dataset.c);$('pick').close();});
+$('pclose').onclick=()=>$('pick').close();
+
+function srcText(){
+  if(S.rsrc==='live') return `Updated from the rate service. Rates dated ${nice(S.rdate)}.`;
+  if(S.rsrc==='edited') return `You set these rates on ${nice(S.rdate)}.`;
+  return `Built-in rates dated ${nice(S.rdate)}. Refresh when you're online to get today's.`;
+}
+function openRates(){
+  $('rinfo').textContent=srcText();
+  $('msg').textContent='';
+  const base=S.codes.includes('USD')?'USD':S.codes[0];
+  $('rlist').innerHTML=`<p>Rates against 1 ${base}:</p>`+S.codes.filter(c=>c!==base).map(c=>`<div class="rate"><label for="r_${c}">1 ${base} = ${c}</label><input id="r_${c}" inputmode="decimal" autocomplete="off" value="${+rate(base,c).toPrecision(6)}"></div>`).join('');
+  $('rlist').dataset.base=base;
+  $('rates').showModal();
+}
+$('rbtn').onclick=openRates;
+$('rclose').onclick=()=>$('rates').close();
+$('save').onclick=()=>{
+  const base=$('rlist').dataset.base, nr={...S.rates};
+  for(const c of S.codes){if(c===base) continue;const x=parseFloat(($('r_'+c).value||'').replace(/,/g,''));if(!(x>0)){$('msg').textContent=`The ${c} rate needs to be a number above 0.`;return;}nr[c]=x*S.rates[base];}
+  S.rates=nr;S.rdate=today();S.rsrc='edited';render();openRates();$('msg').textContent='Saved.';
+};
+$('restore').onclick=()=>{S.rates={...BUILT.rates};S.rdate=BUILT.date;S.rsrc='built';render();openRates();$('msg').textContent='Back to the built-in rates.';};
+
+const SOURCES=[
+  ['https://open.er-api.com/v6/latest/USD',j=>j&&j.result==='success'?{rates:j.rates,date:new Date(j.time_last_update_unix*1000).toISOString().slice(0,10)}:null],
+  ['https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json',j=>j&&j.usd?{rates:Object.fromEntries(Object.entries(j.usd).map(([k,v])=>[k.toUpperCase(),v])),date:j.date}:null]
+];
+async function refresh(manual){
+  if(manual) $('msg').textContent='Checking for new rates…';
+  S.tried=Date.now();save();
+  for(const [u,f] of SOURCES){
+    try{
+      const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),7000);
+      const r=await fetch(u,{signal:ctl.signal,cache:'no-store'});clearTimeout(t);
+      if(!r.ok) continue;
+      const got=f(await r.json());
+      if(!got||!/^\d{4}-\d\d-\d\d$/.test(got.date||'')) continue;
+      const nr={USD:1};let ok=true;
+      for(const c of Object.keys(CUR)){const x=+got.rates[c];if(c!=='USD'){if(x>0)nr[c]=x;else ok=false;}}
+      if(!ok) continue;
+      S.rates=nr;S.rdate=got.date;S.rsrc='live';render();
+      if(manual){openRates();$('msg').textContent=`Updated. Rates dated ${nice(got.date)}.`;}
+      return;
+    }catch(e){}
+  }
+  if(manual) $('msg').textContent=`Couldn't reach the rate service from here, so the rates from ${nice(S.rdate)} stay in use. You can type your own rates above.`;
+}
+$('refresh').onclick=()=>refresh(true);
+
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')) return;
+  const m={'*':'×','x':'×','/':'÷','-':'−','+':'+','Enter':'=','=':'=','Backspace':'<','Escape':'AC','Delete':'AC','%':'%','.':'.',',':'.'};
+  const k=/^[0-9]$/.test(e.key)?e.key:m[e.key];
+  if(k){e.preventDefault();press(k);}
+});
+
+render();
+let rq=0;
+const redraw=()=>{if(rq) return;rq=requestAnimationFrame(()=>{rq=0;drawPad();if(pend&&pend.on) return;render();});};
+addEventListener('resize',redraw);
+try{document.fonts&&document.fonts.ready.then(redraw);}catch(e){}
+try{if(window.ResizeObserver) {const ro=new ResizeObserver(redraw);ro.observe($('rows'));ro.observe($('pad'));}}catch(e){}
+if(navigator.onLine!==false&&Date.now()-(S.tried||0)>6*3600e3) refresh(false);
+try{if('serviceWorker' in navigator&&window.isSecureContext&&!/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(()=>{});}catch(e){}
+}
+</script>
+</body>
+</html>
